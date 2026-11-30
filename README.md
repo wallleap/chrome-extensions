@@ -21,6 +21,10 @@ Chrome 进入 <chrome://extensions/>，打开右上角【开发者模式】，�
 
 视频/其他资源下载
 
+## [ZeroOmega](https://github.com/zero-peak/ZeroOmega)
+
+浏览器代理
+
 ## 免责申明
 
 本仓库仅供学习交流
