@@ -25,6 +25,14 @@ Chrome 进入 <chrome://extensions/>，打开右上角【开发者模式】，�
 
 浏览器代理
 
+## [Save My Tabs](https://github.com/salvoventura/save-my-tabs)
+
+一键把当前窗口（或所有窗口）的标签页保存到书签文件夹，支持自动保存、定时清理旧存档、快捷键等，方便随时恢复未看完的网页。
+
+本地加载时选择 `save-my-tabs/src` 目录（`manifest.json` 在该目录下），无需构建。
+
+使用：安装扩展后点击工具栏中的 **Save my tabs!** 图标，在弹窗中选择已有书签文件夹，或输入/选择新文件夹名，点击 **Save my tabs** 保存当前窗口标签页；点击右侧的 **Save All Windows** 可按窗口分别保存所有窗口。在 `chrome://extensions/shortcuts`（Firefox 为 `about:addons` 中的快捷键管理）可配置快捷键，Firefox 默认 `Ctrl+Shift+S`。更多设置（自动保存、保存位置、关闭标签页等）在弹窗右上角的齿轮中配置。
+
 ## 免责申明
 
 本仓库仅供学习交流
