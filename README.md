@@ -17,6 +17,12 @@ Chrome 进入 <chrome://extensions/>，打开右上角【开发者模式】，�
 
 `iconfont.cn` 全选、反选、单选图标，一键下载 svg
 
+### huaban-nowatermark
+
+花瓣去水印：自动把花瓣「商用无忧」素材替换为无水印高清预览图，并提供悬浮下载按钮与弹窗预览下载。
+
+使用：目录即扩展源码，`chrome://extensions` 开启开发者模式后【加载未打包的扩展程序】选择 `huaban-nowatermark`；打开花瓣详情页即可生效，修改代码后需重新加载扩展并刷新页面。
+
 ## [cat-catch](https://github.com/xifangczy/cat-catch)
 
 视频/其他资源下载
