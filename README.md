@@ -23,7 +23,9 @@ Chrome 进入 <chrome://extensions/>，打开右上角【开发者模式】，�
 
 ## [ZeroOmega](https://github.com/zero-peak/ZeroOmega)
 
-浏览器代理
+浏览器代理。本目录为源码，需先构建，不能直接加载。
+
+使用：可直接从 [Chrome 商店](https://chromewebstore.google.com/detail/pfnededegaaopdmhkdmcofjmoldfiped) 安装（Firefox 用 [附加组件商店](https://addons.mozilla.org/en-US/firefox/addon/zeroomega/)），或在 [Releases](https://github.com/zero-peak/ZeroOmega/releases) 下载 `.crx`/`.xpi` 离线安装。本地构建加载（需 Node.js ≥ 20）：在 `zero-omega/omega-build` 下依次执行 `npm run deps`、`npm run dev`、`npm run build`，然后加载 `zero-omega/omega-target-chromium-extension/build` 目录。
 
 ## [Save My Tabs](https://github.com/salvoventura/save-my-tabs)
 
