@@ -15,7 +15,9 @@ Chrome 进入 <chrome://extensions/>，打开右上角【开发者模式】，�
 
 ### iconfont-helper
 
-`iconfont.cn` 全选、反选、单选图标，一键下载 svg
+`iconfont.cn` 全选、反选、单选图标，一键下载 svg。
+
+使用：目录即扩展源码，`chrome://extensions` 开启开发者模式后【加载未打包的扩展程序】选择 `iconfont-helper`；打开 iconfont.cn 图标页面，点击工具栏扩展图标，全选/反选后点击【下载选中图标】即可。
 
 ### huaban-nowatermark
 
@@ -23,17 +25,19 @@ Chrome 进入 <chrome://extensions/>，打开右上角【开发者模式】，�
 
 使用：目录即扩展源码，`chrome://extensions` 开启开发者模式后【加载未打包的扩展程序】选择 `huaban-nowatermark`；打开花瓣详情页即可生效，修改代码后需重新加载扩展并刷新页面。
 
-## [cat-catch](https://github.com/xifangczy/cat-catch)
+### [cat-catch](https://github.com/xifangczy/cat-catch)
 
-视频/其他资源下载
+视频/其他资源嗅探下载，可筛选并列出当前页面的资源。
 
-## [ZeroOmega](https://github.com/zero-peak/ZeroOmega)
+使用：根目录即扩展源码，【加载未打包的扩展程序】选择 `cat-catch` 即可，也可从 [Chrome 商店](https://chrome.google.com/webstore/detail/jfedfbgedapdagkghmgibemcoggfppbb) 安装；需 Chromium 内核 93 以上（完整功能建议 104+），更多说明见 [用户文档](https://o2bmm.gitbook.io/cat-catch/)。
+
+### [ZeroOmega](https://github.com/zero-peak/ZeroOmega)
 
 浏览器代理。本目录为源码，需先构建，不能直接加载。
 
 使用：可直接从 [Chrome 商店](https://chromewebstore.google.com/detail/pfnededegaaopdmhkdmcofjmoldfiped) 安装（Firefox 用 [附加组件商店](https://addons.mozilla.org/en-US/firefox/addon/zeroomega/)），或在 [Releases](https://github.com/zero-peak/ZeroOmega/releases) 下载 `.crx`/`.xpi` 离线安装。本地构建加载（需 Node.js ≥ 20）：在 `zero-omega/omega-build` 下依次执行 `npm run deps`、`npm run dev`、`npm run build`，然后加载 `zero-omega/omega-target-chromium-extension/build` 目录。
 
-## [Save My Tabs](https://github.com/salvoventura/save-my-tabs)
+### [Save My Tabs](https://github.com/salvoventura/save-my-tabs)
 
 一键把当前窗口（或所有窗口）的标签页保存到书签文件夹，支持自动保存、定时清理旧存档、快捷键等，方便随时恢复未看完的网页。
 
@@ -41,7 +45,7 @@ Chrome 进入 <chrome://extensions/>，打开右上角【开发者模式】，�
 
 使用：安装扩展后点击工具栏中的 **Save my tabs!** 图标，在弹窗中选择已有书签文件夹，或输入/选择新文件夹名，点击 **Save my tabs** 保存当前窗口标签页；点击右侧的 **Save All Windows** 可按窗口分别保存所有窗口。在 `chrome://extensions/shortcuts`（Firefox 为 `about:addons` 中的快捷键管理）可配置快捷键，Firefox 默认 `Ctrl+Shift+S`。更多设置（自动保存、保存位置、关闭标签页等）在弹窗右上角的齿轮中配置。
 
-## [AntiDebug_Breaker](https://github.com/0xsdeo/AntiDebug_Breaker)
+### [AntiDebug_Breaker](https://github.com/0xsdeo/AntiDebug_Breaker)
 
 基于 Hook_JS 的前端 JS 逆向与渗透信息收集辅助扩展：绕过无限 Debugger、Hook CryptoJS/JSEncrypt/SM-crypto 等加密库、Hook 请求头/Cookie/Storage、检测运行时间差反调试、清除 Vue 路由守卫、激活 Vue Devtools 等。
 
