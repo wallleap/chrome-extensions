@@ -4,3 +4,6 @@
 [submodule "AntiDebug_breaker"]
 	path = AntiDebug_breaker
 	url = git@github.com:0xsdeo/AntiDebug_Breaker.git
+[submodule "save-my-tabs"]
+	path = save-my-tabs
+	url = git@github.com:salvoventura/save-my-tabs.git
