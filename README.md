@@ -35,6 +35,12 @@ Chrome 进入 <chrome://extensions/>，打开右上角【开发者模式】，�
 
 使用：安装扩展后点击工具栏中的 **Save my tabs!** 图标，在弹窗中选择已有书签文件夹，或输入/选择新文件夹名，点击 **Save my tabs** 保存当前窗口标签页；点击右侧的 **Save All Windows** 可按窗口分别保存所有窗口。在 `chrome://extensions/shortcuts`（Firefox 为 `about:addons` 中的快捷键管理）可配置快捷键，Firefox 默认 `Ctrl+Shift+S`。更多设置（自动保存、保存位置、关闭标签页等）在弹窗右上角的齿轮中配置。
 
+## [AntiDebug_Breaker](https://github.com/0xsdeo/AntiDebug_Breaker)
+
+基于 Hook_JS 的前端 JS 逆向与渗透信息收集辅助扩展：绕过无限 Debugger、Hook CryptoJS/JSEncrypt/SM-crypto 等加密库、Hook 请求头/Cookie/Storage、检测运行时间差反调试、清除 Vue 路由守卫、激活 Vue Devtools 等。
+
+使用：根目录即扩展源码，`chrome://extensions` 开启开发者模式后加载未打包的扩展程序即可，也可从 [Chrome 商店](https://chromewebstore.google.com/detail/antidebug-breaker/opkclndfcbafdaecbbaklefnaadopcln) 安装。开启/关闭脚本后需刷新页面生效；暂不支持 Firefox；更新插件时需先移除旧版再导入新版。
+
 ## 免责申明
 
 本仓库仅供学习交流
