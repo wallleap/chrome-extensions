@@ -7,3 +7,6 @@
 [submodule "save-my-tabs"]
 	path = save-my-tabs
 	url = git@github.com:salvoventura/save-my-tabs.git
+[submodule "zero-omega"]
+	path = zero-omega
+	url = https://github.com/zero-peak/ZeroOmega.git
