@@ -716,6 +716,51 @@
     }
   }
 
+  /**
+   * 粗包围盒换算回原图会有几像素误差，还会带上 alpha 1~7 的半透明残边
+   * （查看器按白底合成就是一圈白边）。在粗结果附近按原始像素精修一次。
+   */
+  function refineContentBounds(canvas, bounds) {
+    try {
+      var pad = 12
+      var x0 = Math.max(0, bounds.x - pad)
+      var y0 = Math.max(0, bounds.y - pad)
+      var x1 = Math.min(canvas.width, bounds.x + bounds.width + pad)
+      var y1 = Math.min(canvas.height, bounds.y + bounds.height + pad)
+      var width = x1 - x0
+      var height = y1 - y0
+      if (width <= 0 || height <= 0) return bounds
+
+      var data = canvas.getContext('2d').getImageData(x0, y0, width, height).data
+      var minX = width
+      var minY = height
+      var maxX = -1
+      var maxY = -1
+
+      for (var y = 0; y < height; y++) {
+        var row = y * width
+        for (var x = 0; x < width; x++) {
+          if (data[(row + x) * 4 + 3] > 12) {
+            if (x < minX) minX = x
+            if (x > maxX) maxX = x
+            if (y < minY) minY = y
+            if (y > maxY) maxY = y
+          }
+        }
+      }
+      if (maxX < 0) return bounds
+
+      return {
+        x: x0 + minX,
+        y: y0 + minY,
+        width: maxX - minX + 1,
+        height: maxY - minY + 1
+      }
+    } catch (error) {
+      return bounds
+    }
+  }
+
   /** 解码图片地址后判断是否整块透明，null = 无解 */
   function imageBlankState(src) {
     return new Promise(function (resolve) {
@@ -793,7 +838,14 @@
       // infinite-canvas 会把设计画在整个工作区里，裁掉透明边只留设计本体
       var output = composite
       var bounds = contentBounds(composite)
-      if (bounds && (bounds.width < composite.width * 0.98 || bounds.height < composite.height * 0.98)) {
+      if (bounds) bounds = refineContentBounds(composite, bounds)
+      if (
+        bounds &&
+        (bounds.x > 0 ||
+          bounds.y > 0 ||
+          bounds.width < composite.width - 1 ||
+          bounds.height < composite.height - 1)
+      ) {
         output = document.createElement('canvas')
         output.width = bounds.width
         output.height = bounds.height

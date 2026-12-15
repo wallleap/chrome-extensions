@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "原图导出助手 · 稿定设计/图怪兽/创客贴",
-  "version": "1.0.5",
+  "version": "1.0.10",
   "description": "在稿定设计、图怪兽、创客贴编辑器右下角提供「导出设计图」，按原始画布尺寸导出 PNG。",
   "icons": {
     "16": "icons/icon16.png",

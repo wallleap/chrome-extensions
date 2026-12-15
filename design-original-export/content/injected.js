@@ -77,7 +77,10 @@
    */
   function textureStats(source) {
     try {
-      var size = 64
+      // 小纹理按原尺寸采样：细斜线缩到 64x64 会被抹掉，导致特征失真
+      var sourceMax = Math.max(source.width || 0, source.height || 0)
+      var size = sourceMax && sourceMax <= 256 ? sourceMax : 64
+      var cell = size / 8
       var probe = document.createElement('canvas')
       probe.width = size
       probe.height = size
@@ -106,7 +109,7 @@
         var g = data[p + 1]
         var b = data[p + 2]
         if (Math.abs(r - g) < 25 && Math.abs(g - b) < 25 && Math.abs(r - b) < 25) gray++
-        cells[Math.min(7, Math.floor(y / 8)) * 8 + Math.min(7, Math.floor(x / 8))]++
+        cells[Math.min(7, Math.floor(y / cell)) * 8 + Math.min(7, Math.floor(x / cell))]++
       }
 
       var spread = 0
@@ -125,6 +128,21 @@
 
   function looksLikeWatermark(info, stats) {
     if (!stats) return false
+
+    // 极淡的灰白稀疏图层：整幅水印和「元素级」水印都是这个特征
+    // （透明底 93%+、纯灰白、可见像素平均 alpha 只有 40~50），与尺寸无关。
+    // 小元素的水印线稀疏，缩样后 spread 会低于 0.5，所以这里只要求 0.3；
+    // 真实设计元素即便半透明白底，平均 alpha 也在 170 以上，不会落进这个区间。
+    if (
+      stats.transparent >= 0.85 &&
+      stats.gray >= 0.9 &&
+      stats.spread >= 0.3 &&
+      stats.alpha > 0 &&
+      stats.alpha <= 90
+    ) {
+      return true
+    }
+
     var width = info.width || 0
     var height = info.height || 0
     // 只处理「整幅图层」级别的纹理，文字条（宽而扁）和普通素材不误伤
@@ -136,7 +154,20 @@
     return stats.transparent >= 0.6 && stats.spread >= 0.7 && stats.gray >= 0.85
   }
 
-  function describeTextureSource(source, args) {
+  /**
+   * 平铺小水印（斜线网格之类）：尺寸小、透明底、灰白线条、半透明。
+   * 必须同时满足「纹理被设为 REPEAT 平铺」才剔除，避免误伤小图标素材。
+   */
+  function looksLikeTile(info, stats) {
+    if (!stats) return false
+    var width = info.width || 0
+    var height = info.height || 0
+    if (!width || !height) return false
+    if (width > 512 || height > 512) return false
+    return stats.transparent >= 0.3 && stats.gray >= 0.8 && stats.spread >= 0.4 && stats.alpha <= 240
+  }
+
+  function describeTextureSource(source, args, isSub) {
     try {
       if (!source) return null
       if (typeof HTMLImageElement !== 'undefined' && source instanceof HTMLImageElement) {
@@ -157,7 +188,11 @@
         return { kind: 'imagedata', width: source.width, height: source.height }
       }
       if (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(source)) {
-        return { kind: 'pixels', width: args[3], height: args[4] }
+        // texImage2D: (target, level, internal, width, height, border, format, type, pixels)
+        // texSubImage2D: (target, level, x, y, width, height, format, type, pixels)
+        return isSub
+          ? { kind: 'pixels', width: args[4], height: args[5] }
+          : { kind: 'pixels', width: args[3], height: args[4] }
       }
     } catch (error) {
       /* 忽略 */
@@ -165,67 +200,163 @@
     return null
   }
 
-  function transparentTextureArgs(args, info) {
-    // 保持原尺寸，只把内容换成全透明，避免影响几何布局
+  function transparentTextureArgs(args, info, isSub) {
+    // 保持原尺寸与参数个数，只把最后的像素/图像来源换成全透明，避免影响几何布局
     var width = Math.max(1, info.width || 1)
     var height = Math.max(1, info.height || 1)
-    if (args.length === 6) {
-      var canvas = document.createElement('canvas')
-      canvas.width = width
-      canvas.height = height
-      return [args[0], args[1], args[2], args[3], args[4], canvas]
-    }
-    if (args.length === 9) {
-      var copy = Array.prototype.slice.call(args)
-      copy[8] = new Uint8Array(width * height * 4)
+    var copy = Array.prototype.slice.call(args)
+    var last = copy.length - 1
+    var source = copy[last]
+
+    if (source && typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(source)) {
+      var w = isSub ? args[4] : args[3]
+      var h = isSub ? args[5] : args[4]
+      copy[last] = new Uint8Array(Math.max(1, w || width) * Math.max(1, h || height) * 4)
       return copy
     }
-    return args
+
+    var canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+    copy[last] = canvas
+    return copy
   }
+
+  var textureRecords = new WeakMap()
+  var TEXTURE_2D = 0x0de1
+  var WRAP_S = 0x2802
+  var WRAP_T = 0x2803
+  var REPEAT = 0x2901
+  var MIRRORED_REPEAT = 0x8370
 
   function patchTextureUpload(proto) {
     if (!proto || proto.__tdsTexPatched) return
     try {
       var raw = proto.texImage2D
-      proto.texImage2D = function () {
-        var args = arguments
+      var rawBind = proto.bindTexture
+      var rawParam = proto.texParameteri
+
+      function boundTexture(ctx, target) {
+        return ctx.__tdsBound && ctx.__tdsBound[target]
+      }
+
+      // 用同尺寸全透明图覆盖当前绑定的纹理
+      function eraseTexture(ctx, target, info) {
         try {
-          var source = args[args.length - 1]
-          var info = describeTextureSource(source, args)
-          if (info) {
-            var suppress = !!(info.url && WATERMARK_RE.test(info.url))
+          var canvas = document.createElement('canvas')
+          canvas.width = Math.max(1, info.width || 1)
+          canvas.height = Math.max(1, info.height || 1)
+          raw.call(ctx, target, 0, ctx.RGBA, ctx.RGBA, ctx.UNSIGNED_BYTE, canvas)
+        } catch (error) {
+          /* 忽略 */
+        }
+      }
 
-            if (source && (info.kind === 'canvas' || info.kind === 'bitmap')) {
-              var verdict
-              try {
-                verdict = textureVerdicts.get(source)
-              } catch (error) {
-                verdict = undefined
+      proto.bindTexture = function (target, texture) {
+        try {
+          if (!this.__tdsBound) this.__tdsBound = {}
+          this.__tdsBound[target] = texture
+        } catch (error) {
+          /* 忽略 */
+        }
+        return rawBind.call(this, target, texture)
+      }
+
+      proto.texParameteri = function (target, pname, param) {
+        try {
+          if ((pname === WRAP_S || pname === WRAP_T) && (param === REPEAT || param === MIRRORED_REPEAT)) {
+            var texture = boundTexture(this, target)
+            var record = texture && textureRecords.get(texture)
+            if (record) {
+              record.repeat = true
+              record.info.repeat = true
+              if (!record.wm && looksLikeTile(record.info, record.stats)) {
+                record.wm = true
+                record.info.wm = true
+                eraseTexture(this, target, record.info)
               }
-              if (verdict === undefined) {
-                var stats = textureStats(source)
-                verdict = { stats: stats, wm: looksLikeWatermark(info, stats) }
-                try {
-                  textureVerdicts.set(source, verdict)
-                } catch (error) {
-                  /* 无法缓存时每次都重新判断 */
-                }
-                info.stats = stats
-                info.wm = verdict.wm
-                if (TEXTURES.length < 300) TEXTURES.push(info)
-              }
-              if (verdict && verdict.wm) suppress = true
-            } else if (TEXTURES.length < 300) {
-              TEXTURES.push(info)
             }
-
-            if (suppress) return raw.apply(this, transparentTextureArgs(args, info))
           }
         } catch (error) {
-          /* 记录失败不影响渲染 */
+          /* 忽略 */
         }
-        return raw.apply(this, args)
+        return rawParam.call(this, target, pname, param)
       }
+
+      function makeUploadHandler(rawFn, isSub) {
+        return function () {
+          var args = arguments
+          try {
+            var source = args[args.length - 1]
+            var info = describeTextureSource(source, args, isSub)
+            if (info) {
+              var suppress = !!(info.url && WATERMARK_RE.test(info.url))
+
+              if (source && (info.kind === 'canvas' || info.kind === 'bitmap')) {
+                var verdict
+                try {
+                  verdict = textureVerdicts.get(source)
+                } catch (error) {
+                  verdict = undefined
+                }
+                if (verdict && (verdict.width !== info.width || verdict.height !== info.height)) {
+                  verdict = undefined // 画布对象被复用、尺寸变了就重新判定
+                }
+                if (verdict === undefined) {
+                  var stats = textureStats(source)
+                  verdict = {
+                    stats: stats,
+                    wm: looksLikeWatermark(info, stats),
+                    width: info.width,
+                    height: info.height
+                  }
+                  try {
+                    textureVerdicts.set(source, verdict)
+                  } catch (error) {
+                    /* 无法缓存时每次都重新判断 */
+                  }
+                  info.stats = stats
+                  info.wm = verdict.wm
+                  info.api = isSub ? 'texSubImage2D' : 'texImage2D'
+                  if (TEXTURES.length < 300) TEXTURES.push(info)
+                }
+                if (verdict && verdict.wm) suppress = true
+
+                // 记录到「纹理对象」上，供 texParameteri 检测 REPEAT 平铺水印
+                if (!isSub) {
+                  var bound = boundTexture(this, args[0])
+                  if (bound) {
+                    var record = { info: info, stats: verdict && verdict.stats, repeat: false, wm: suppress }
+                    try {
+                      var previous = textureRecords.get(bound)
+                      if (previous && previous.repeat) record.repeat = true
+                      textureRecords.set(bound, record)
+                      if (record.repeat && looksLikeTile(info, record.stats)) {
+                        suppress = true
+                        info.repeat = true
+                        info.wm = true
+                      }
+                    } catch (error) {
+                      /* 忽略 */
+                    }
+                  }
+                }
+              } else if (TEXTURES.length < 300) {
+                TEXTURES.push(info)
+              }
+
+              if (suppress) return rawFn.apply(this, transparentTextureArgs(args, info, isSub))
+            }
+          } catch (error) {
+            /* 记录失败不影响渲染 */
+          }
+          return rawFn.apply(this, args)
+        }
+      }
+
+      proto.texImage2D = makeUploadHandler(raw, false)
+      // 新增元素、局部重绘常走 texSubImage2D，同样需要过一遍水印判定
+      if (proto.texSubImage2D) proto.texSubImage2D = makeUploadHandler(proto.texSubImage2D, true)
       proto.__tdsTexPatched = true
     } catch (error) {
       /* 忽略 */
