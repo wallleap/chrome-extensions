@@ -719,6 +719,9 @@
   /**
    * 粗包围盒换算回原图会有几像素误差，还会带上 alpha 1~7 的半透明残边
    * （查看器按白底合成就是一圈白边）。在粗结果附近按原始像素精修一次。
+   *
+   * 只认「上下左右都有内容」的实心像素：参考线、标尺刻度这类 1px 细线
+   * 会被直接忽略，不会再把包围盒撑到窗口边缘。
    */
   function refineContentBounds(canvas, bounds) {
     try {
@@ -729,36 +732,247 @@
       var y1 = Math.min(canvas.height, bounds.y + bounds.height + pad)
       var width = x1 - x0
       var height = y1 - y0
-      if (width <= 0 || height <= 0) return bounds
+      if (width <= 2 || height <= 2) return bounds
 
       var data = canvas.getContext('2d').getImageData(x0, y0, width, height).data
+
+      function solid(x, y) {
+        return data[(y * width + x) * 4 + 3] > 12
+      }
+
       var minX = width
       var minY = height
       var maxX = -1
       var maxY = -1
 
-      for (var y = 0; y < height; y++) {
+      for (var y = 1; y < height - 1; y++) {
         var row = y * width
-        for (var x = 0; x < width; x++) {
-          if (data[(row + x) * 4 + 3] > 12) {
-            if (x < minX) minX = x
-            if (x > maxX) maxX = x
-            if (y < minY) minY = y
-            if (y > maxY) maxY = y
+        for (var x = 1; x < width - 1; x++) {
+          var index = (row + x) * 4
+          if (data[index + 3] <= 12) continue
+          if (
+            data[index - 4 + 3] <= 12 ||
+            data[index + 4 + 3] <= 12 ||
+            data[index - width * 4 + 3] <= 12 ||
+            data[index + width * 4 + 3] <= 12
+          ) {
+            continue
           }
+          if (x < minX) minX = x
+          if (x > maxX) maxX = x
+          if (y < minY) minY = y
+          if (y > maxY) maxY = y
         }
       }
       if (maxX < 0) return bounds
 
+      // 实心像素天然比真实边缘内缩 1px，补回来
+      var left = Math.max(0, x0 + minX - 1)
+      var top = Math.max(0, y0 + minY - 1)
+      var right = Math.min(canvas.width - 1, x0 + maxX + 1)
+      var bottom = Math.min(canvas.height - 1, y0 + maxY + 1)
+
       return {
-        x: x0 + minX,
-        y: y0 + minY,
-        width: maxX - minX + 1,
-        height: maxY - minY + 1
+        x: left,
+        y: top,
+        width: right - left + 1,
+        height: bottom - top + 1
       }
     } catch (error) {
       return bounds
     }
+  }
+
+  var SOLID_SAMPLE_WIDTH = 160
+
+  /**
+   * 开启标尺/参考线后，刻度与辅助线会贴到画布最上、最左边缘，
+   * 普通包围盒会被撑满整块画布，裁剪直接失效。
+   *
+   * 设计本体是一块「实心」区域，标尺刻度、参考线都是细线。
+   * 这里在缩样图上求「全内容像素组成的最大矩形」，
+   * 细线无法构成大片实心区域，自然被排除。
+   */
+  function solidContentRect(canvas) {
+    try {
+      var sampleW = Math.min(SOLID_SAMPLE_WIDTH, canvas.width)
+      var sampleH = Math.max(1, Math.round((canvas.height * sampleW) / canvas.width))
+      var probe = document.createElement('canvas')
+      probe.width = sampleW
+      probe.height = sampleH
+      var ctx = probe.getContext('2d')
+      ctx.drawImage(canvas, 0, 0, sampleW, sampleH)
+      var data = ctx.getImageData(0, 0, sampleW, sampleH).data
+
+      var mask = new Uint8Array(sampleW * sampleH)
+      for (var i = 0; i < mask.length; i++) {
+        mask[i] = data[i * 4 + 3] > 8 ? 1 : 0
+      }
+
+      var heights = new Int32Array(sampleW)
+      var stack = []
+      var best = { x: 0, y: 0, width: 0, height: 0, area: 0 }
+
+      for (var y = 0; y < sampleH; y++) {
+        var row = y * sampleW
+        for (var x = 0; x < sampleW; x++) {
+          heights[x] = mask[row + x] ? heights[x] + 1 : 0
+        }
+
+        stack.length = 0
+        for (var col = 0; col <= sampleW; col++) {
+          var h = col < sampleW ? heights[col] : 0
+          var start = col
+          while (stack.length && stack[stack.length - 1].h > h) {
+            var top = stack.pop()
+            var area = top.h * (col - top.x)
+            if (area > best.area) {
+              best = {
+                x: top.x,
+                y: y - top.h + 1,
+                width: col - top.x,
+                height: top.h,
+                area: area
+              }
+            }
+            start = top.x
+          }
+          stack.push({ x: start, h: h })
+        }
+      }
+
+      if (!best.area) return null
+
+      var ratioX = canvas.width / sampleW
+      var ratioY = canvas.height / sampleH
+      return {
+        x: best.x * ratioX,
+        y: best.y * ratioY,
+        width: best.width * ratioX,
+        height: best.height * ratioY
+      }
+    } catch (error) {
+      return null
+    }
+  }
+
+  /**
+   * 缩样得到的矩形会多算/少算半个采样格。按「整行/整列的内容占比」
+   * 在窗口内向真实边缘贴合（最多一个格子），不会无限外扩。
+   */
+  function snapSolidRect(canvas, rect) {
+    try {
+      var cell = canvas.width / SOLID_SAMPLE_WIDTH
+      var pad = Math.max(2, Math.ceil(cell * 2))
+      var x0 = Math.max(0, Math.floor(rect.x) - pad)
+      var y0 = Math.max(0, Math.floor(rect.y) - pad)
+      var x1 = Math.min(canvas.width, Math.ceil(rect.x + rect.width) + pad)
+      var y1 = Math.min(canvas.height, Math.ceil(rect.y + rect.height) + pad)
+      var width = x1 - x0
+      var height = y1 - y0
+      if (width <= 0 || height <= 0) return null
+
+      var data = canvas.getContext('2d').getImageData(x0, y0, width, height).data
+
+      function rowCoverage(y) {
+        var count = 0
+        var offset = y * width
+        for (var x = 0; x < width; x++) {
+          if (data[(offset + x) * 4 + 3] > 12) count++
+        }
+        return count / width
+      }
+
+      function colCoverage(x) {
+        var count = 0
+        for (var y = 0; y < height; y++) {
+          if (data[(y * width + x) * 4 + 3] > 12) count++
+        }
+        return count / height
+      }
+
+      var top = Math.max(0, Math.round(rect.y) - y0)
+      var bottom = Math.min(height - 1, Math.round(rect.y + rect.height) - 1 - y0)
+      var left = Math.max(0, Math.round(rect.x) - x0)
+      var right = Math.min(width - 1, Math.round(rect.x + rect.width) - 1 - x0)
+      var limit = Math.max(4, Math.ceil(cell * 1.5))
+      var i
+
+      // 缩样格天然会多算/少算半个格子：先向外贴到真实边缘，再向内收掉零星半透明格
+      for (i = 0; i < limit && top > 0; i++) {
+        if (rowCoverage(top - 1) < 0.6) break
+        top--
+      }
+      for (i = 0; i < limit && bottom < height - 1; i++) {
+        if (rowCoverage(bottom + 1) < 0.6) break
+        bottom++
+      }
+      for (i = 0; i < limit && left > 0; i++) {
+        if (colCoverage(left - 1) < 0.6) break
+        left--
+      }
+      for (i = 0; i < limit && right < width - 1; i++) {
+        if (colCoverage(right + 1) < 0.6) break
+        right++
+      }
+
+      for (i = 0; i < limit && top < bottom; i++) {
+        if (rowCoverage(top) >= 0.6) break
+        top++
+      }
+      for (i = 0; i < limit && bottom > top; i++) {
+        if (rowCoverage(bottom) >= 0.6) break
+        bottom--
+      }
+      for (i = 0; i < limit && left < right; i++) {
+        if (colCoverage(left) >= 0.6) break
+        left++
+      }
+      for (i = 0; i < limit && right > left; i++) {
+        if (colCoverage(right) >= 0.6) break
+        right--
+      }
+
+      return {
+        x: x0 + left,
+        y: y0 + top,
+        width: right - left + 1,
+        height: bottom - top + 1
+      }
+    } catch (error) {
+      return null
+    }
+  }
+
+  /**
+   * 包围盒被细线撑开时（标尺、参考线），改用实心内容矩形。
+   * 实心区域明显更小时才替换，避免影响正常的整幅设计。
+   */
+  function resolveCropRect(canvas, bounds) {
+    var canvasArea = canvas.width * canvas.height
+    var boundsArea = bounds ? bounds.width * bounds.height : 0
+
+    if (bounds && boundsArea < canvasArea * 0.55) {
+      return refineContentBounds(canvas, bounds)
+    }
+
+    var solid = solidContentRect(canvas)
+    if (!solid) return bounds ? refineContentBounds(canvas, bounds) : bounds
+    var snapped = snapSolidRect(canvas, solid)
+    if (!snapped) return bounds ? refineContentBounds(canvas, bounds) : bounds
+
+    var solidArea = snapped.width * snapped.height
+    if (solidArea <= canvasArea * 0.02 || solidArea > canvasArea * 0.95) {
+      return bounds ? refineContentBounds(canvas, bounds) : bounds
+    }
+    if (bounds && solidArea >= boundsArea * 0.9) return refineContentBounds(canvas, bounds)
+
+    console.log('[原图导出] 包围盒被细线撑开，改用实心内容矩形裁剪', {
+      canvas: canvas.width + 'x' + canvas.height,
+      bounds: bounds,
+      solid: snapped
+    })
+    return snapped
   }
 
   /** 解码图片地址后判断是否整块透明，null = 无解 */
@@ -837,8 +1051,7 @@
 
       // infinite-canvas 会把设计画在整个工作区里，裁掉透明边只留设计本体
       var output = composite
-      var bounds = contentBounds(composite)
-      if (bounds) bounds = refineContentBounds(composite, bounds)
+      var bounds = resolveCropRect(composite, contentBounds(composite))
       if (
         bounds &&
         (bounds.x > 0 ||
@@ -853,6 +1066,12 @@
           .getContext('2d')
           .drawImage(composite, bounds.x, bounds.y, bounds.width, bounds.height, 0, 0, bounds.width, bounds.height)
       }
+
+      console.log('[原图导出] 裁剪结果', {
+        canvas: composite.width + 'x' + composite.height,
+        crop: bounds,
+        output: output.width + 'x' + output.height
+      })
 
       return {
         blob: await toPngBlob(output),

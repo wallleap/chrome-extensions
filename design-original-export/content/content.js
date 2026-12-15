@@ -224,7 +224,8 @@
         if (missing) {
           setStatus('已保存 ' + files.length + ' 个文件，' + missing + ' 个素材因跨域限制未能载入', 'warn')
         } else {
-          setStatus('已保存 ' + files.length + ' 个文件（原始尺寸）', 'ok')
+          var first = files[0]
+          setStatus('已保存 ' + files.length + ' 个文件（' + first.width + '×' + first.height + '）', 'ok')
         }
       })
       .catch(function (error) {
