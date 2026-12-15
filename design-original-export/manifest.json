@@ -1,0 +1,66 @@
+{
+  "manifest_version": 3,
+  "name": "原图导出助手 · 稿定设计/图怪兽/创客贴",
+  "version": "1.0.5",
+  "description": "在稿定设计、图怪兽、创客贴编辑器右下角提供「导出设计图」，按原始画布尺寸导出 PNG。",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "原图导出助手",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "host_permissions": [
+    "*://*.gaoding.com/*",
+    "*://*.818ps.com/*",
+    "*://*.chuangkit.com/*",
+    "*://*.huaban.com/*",
+    "*://*.51miz.com/*",
+    "*://*.alicdn.com/*",
+    "*://*.aliyuncs.com/*",
+    "*://*.qiniucdn.com/*",
+    "*://*.qpic.cn/*",
+    "*://*.byteimg.com/*",
+    "*://*.pstatp.com/*",
+    "*://*.douyinpic.com/*",
+    "*://*.hdslb.com/*"
+  ],
+  "optional_host_permissions": ["<all_urls>"],
+  "content_scripts": [
+    {
+      "matches": [
+        "*://*.gaoding.com/*",
+        "*://*.818ps.com/*",
+        "*://*.chuangkit.com/*"
+      ],
+      "js": [
+        "content/dom-renderer.js",
+        "content/exporter.js",
+        "content/content.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "*://*.gaoding.com/*",
+        "*://*.818ps.com/*",
+        "*://*.chuangkit.com/*"
+      ],
+      "js": ["content/injected.js"],
+      "world": "MAIN",
+      "run_at": "document_start"
+    }
+  ]
+}

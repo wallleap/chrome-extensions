@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <style>
+      body {
+        width: 280px;
+        margin: 0;
+        padding: 16px;
+        font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+        color: #0b1220;
+        -webkit-font-smoothing: antialiased;
+      }
+      .head {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .brand {
+        width: 34px;
+        height: 34px;
+        flex: none;
+        border-radius: 10px;
+        background: linear-gradient(#518ef5, #2152d9);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .brand svg {
+        width: 20px;
+        height: 20px;
+      }
+      .title {
+        font-size: 14px;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+      }
+      .sub {
+        font-size: 11px;
+        color: #667085;
+        margin-top: 2px;
+      }
+      .state {
+        margin: 14px 0 10px;
+        font-size: 12px;
+        line-height: 1.6;
+        color: #475467;
+        background: #f6f8fc;
+        border-radius: 10px;
+        padding: 9px 10px;
+        box-shadow: inset 0 0 0 1px #e4e9f2;
+        word-break: break-word;
+      }
+      .go {
+        width: 100%;
+        height: 36px;
+        border: 0;
+        border-radius: 999px;
+        background: #2563eb;
+        color: #fff;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background 0.2s;
+      }
+      .go:hover {
+        background: #1d4ed8;
+      }
+      .go:disabled {
+        background: #b9c6e4;
+        cursor: default;
+      }
+      .hint {
+        margin: 10px 0 0;
+        font-size: 11px;
+        line-height: 1.6;
+        color: #98a2b3;
+      }
+      .link {
+        margin-top: 8px;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: #2563eb;
+        font-size: 11px;
+        cursor: pointer;
+      }
+      .link:hover {
+        text-decoration: underline;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="head">
+      <span class="brand">
+        <svg viewBox="0 0 128 128" aria-hidden="true">
+          <rect x="31" y="29" width="66" height="21" rx="9" fill="#fff" />
+          <rect x="56" y="48" width="16" height="47" rx="8" fill="#fff" />
+        </svg>
+      </span>
+      <div>
+        <div class="title">原图导出助手</div>
+        <div class="sub">稿定设计 / 图怪兽 / 创客贴</div>
+      </div>
+    </div>
+
+    <div class="state" id="state">正在检测当前页面…</div>
+    <button class="go" id="go" disabled>导出当前设计</button>
+    <p class="hint">
+      导出为原始画布尺寸的 PNG；多画板作品会逐页导出，浏览器提示「允许多个文件下载」时请允许。
+    </p>
+    <button class="link" id="grant" hidden>素材有缺失？授权读取站外图片</button>
+
+    <script src="popup.js"></script>
+  </body>
+</html>
